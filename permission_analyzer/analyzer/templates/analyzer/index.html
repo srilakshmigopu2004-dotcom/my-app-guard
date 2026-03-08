@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AppGuard — Permission Analyzer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --border: #1e1e2e;
+      --accent: #00ff88;
+      --accent2: #ff3b6b;
+      --accent3: #ffb800;
+      --text: #e8e8f0;
+      --muted: #5a5a7a;
+      --high: #ff3b6b;
+      --medium: #ffb800;
+      --low: #00ff88;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* HEADER */
+    header {
+      text-align: center;
+      padding: 3rem 0 2.5rem;
+    }
+
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(0,255,136,0.08);
+      border: 1px solid rgba(0,255,136,0.2);
+      padding: 0.4rem 1rem;
+      border-radius: 999px;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      margin-bottom: 1.5rem;
+    }
+
+    .logo-badge::before {
+      content: '⬡';
+      font-size: 1rem;
+    }
+
+    h1 {
+      font-size: clamp(2.5rem, 6vw, 4rem);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    h1 span {
+      color: var(--accent);
+      position: relative;
+    }
+
+    h1 span::after {
+      content: '';
+      position: absolute;
+      bottom: 2px;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+
+    .subtitle {
+      margin-top: 1rem;
+      color: var(--muted);
+      font-size: 1rem;
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* SEARCH FORM */
+    .search-section {
+      margin: 2.5rem 0;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,255,136,0.1);
+    }
+
+    .search-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      padding: 1rem 1.25rem;
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+    }
+
+    .search-box input::placeholder { color: var(--muted); }
+
+    .search-box button {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 1rem 1.75rem;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .search-box button:hover { background: #00e87a; }
+    .search-box button:active { transform: scale(0.98); }
+
+    .examples {
+      margin-top: 0.75rem;
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .examples span {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+    }
+
+    .example-tag {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.6rem;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: 'Space Mono', monospace;
+    }
+
+    .example-tag:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ERROR */
+    .error-box {
+      background: rgba(255,59,107,0.08);
+      border: 1px solid rgba(255,59,107,0.3);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      color: var(--high);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.85rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* APP INFO CARD */
+    .app-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      gap: 1.25rem;
+      align-items: flex-start;
+    }
+
+    .app-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 16px;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+
+    .app-icon-placeholder {
+      width: 72px;
+      height: 72px;
+      border-radius: 16px;
+      background: var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      flex-shrink: 0;
+    }
+
+    .app-meta { flex: 1; }
+
+    .app-meta h2 {
+      font-size: 1.4rem;
+      font-weight: 800;
+      margin-bottom: 0.25rem;
+    }
+
+    .app-meta-row {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-top: 0.5rem;
+    }
+
+    .meta-chip {
+      font-size: 0.72rem;
+      font-family: 'Space Mono', monospace;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .meta-chip strong { color: var(--text); }
+
+    .category-tag {
+      display: inline-block;
+      background: rgba(0,255,136,0.1);
+      border: 1px solid rgba(0,255,136,0.2);
+      color: var(--accent);
+      font-size: 0.7rem;
+      font-family: 'Space Mono', monospace;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+    }
+
+    /* RISK BANNER */
+    .risk-banner {
+      border-radius: 14px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .risk-banner.high {
+      background: rgba(255,59,107,0.08);
+      border: 1px solid rgba(255,59,107,0.25);
+    }
+
+    .risk-banner.medium {
+      background: rgba(255,184,0,0.08);
+      border: 1px solid rgba(255,184,0,0.25);
+    }
+
+    .risk-banner.low {
+      background: rgba(0,255,136,0.08);
+      border: 1px solid rgba(0,255,136,0.2);
+    }
+
+    .risk-label {
+      font-size: 0.7rem;
+      font-family: 'Space Mono', monospace;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.25rem;
+      opacity: 0.7;
+    }
+
+    .risk-value {
+      font-size: 1.8rem;
+      font-weight: 800;
+    }
+
+    .high .risk-value { color: var(--high); }
+    .medium .risk-value { color: var(--medium); }
+    .low .risk-value { color: var(--low); }
+
+    .risk-recommendation {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    /* STATS ROW */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem;
+      text-align: center;
+    }
+
+    .stat-number {
+      font-size: 2rem;
+      font-weight: 800;
+      font-family: 'Space Mono', monospace;
+      line-height: 1;
+    }
+
+    .stat-number.green { color: var(--low); }
+    .stat-number.red { color: var(--high); }
+    .stat-number.white { color: var(--text); }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+      letter-spacing: 0.05em;
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* PERMISSIONS SECTIONS */
+    .section-title {
+      font-size: 0.7rem;
+      font-family: 'Space Mono', monospace;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .perm-grid {
+      display: grid;
+      gap: 0.6rem;
+      margin-bottom: 2rem;
+    }
+
+    .perm-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      transition: border-color 0.2s;
+    }
+
+    .perm-item:hover { border-color: rgba(255,255,255,0.1); }
+
+    .perm-item.unnecessary {
+      border-left: 3px solid var(--high);
+    }
+
+    .perm-item.unnecessary.medium-risk {
+      border-left-color: var(--medium);
+    }
+
+    .perm-item.unnecessary.low-risk {
+      border-left-color: var(--muted);
+    }
+
+    .perm-item.necessary {
+      border-left: 3px solid var(--low);
+    }
+
+    .perm-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+
+    .perm-icon.necessary { background: rgba(0,255,136,0.1); }
+    .perm-icon.unnecessary { background: rgba(255,59,107,0.1); }
+    .perm-icon.unnecessary.medium-risk { background: rgba(255,184,0,0.1); }
+
+    .perm-info { flex: 1; }
+
+    .perm-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 0.15rem;
+    }
+
+    .perm-reason {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+    }
+
+    .perm-badge {
+      font-size: 0.65rem;
+      font-family: 'Space Mono', monospace;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .badge-high { background: rgba(255,59,107,0.15); color: var(--high); }
+    .badge-medium { background: rgba(255,184,0,0.15); color: var(--medium); }
+    .badge-low { background: rgba(0,255,136,0.1); color: var(--low); }
+    .badge-ok { background: rgba(0,255,136,0.1); color: var(--low); }
+
+    /* EMPTY STATE */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 2rem;
+      color: var(--muted);
+    }
+
+    .empty-state .big-icon {
+      font-size: 4rem;
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    .empty-state h3 {
+      font-size: 1.2rem;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+
+    .empty-state p {
+      font-size: 0.85rem;
+      font-family: 'Space Mono', monospace;
+      max-width: 400px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    /* LOADING */
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 2rem;
+      color: var(--accent);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.85rem;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 24px;
+      height: 24px;
+      border: 2px solid rgba(0,255,136,0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 0.75rem;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* FOOTER */
+    footer {
+      text-align: center;
+      padding: 3rem 0 2rem;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+    }
+
+    @media (max-width: 600px) {
+      .stats-row { grid-template-columns: repeat(3, 1fr); }
+      .app-card { flex-direction: column; }
+      .search-box { flex-direction: column; }
+      .search-box button { border-radius: 0 0 11px 11px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-badge">APP PERMISSION ANALYZER</div>
+    <h1>App<span>Guard</span></h1>
+    <p class="subtitle">// Does the app really need those permissions?</p>
+  </header>
+
+  <!-- SEARCH FORM -->
+  <section class="search-section">
+    <form method="POST" id="searchForm">
+      {% csrf_token %}
+      <div class="search-box">
+        <input
+          type="text"
+          name="app_name"
+          id="appInput"
+          placeholder="Enter app name — e.g. WhatsApp, Instagram, Calculator..."
+          value="{{ app_name_input|default:'' }}"
+          autocomplete="off"
+          required
+        />
+        <button type="submit" onclick="showLoading()">ANALYZE →</button>
+      </div>
+    </form>
+
+    <div class="examples">
+      <span>Try:</span>
+      <span class="example-tag" onclick="fillExample('WhatsApp')">WhatsApp</span>
+      <span class="example-tag" onclick="fillExample('Instagram')">Instagram</span>
+      <span class="example-tag" onclick="fillExample('Google Maps')">Google Maps</span>
+      <span class="example-tag" onclick="fillExample('Calculator')">Calculator</span>
+      <span class="example-tag" onclick="fillExample('Spotify')">Spotify</span>
+    </div>
+  </section>
+
+  <!-- LOADING -->
+  <div class="loading" id="loadingBox">
+    <div class="spinner"></div><br/>
+    Fetching app data from Google Play...
+  </div>
+
+  <!-- ERROR -->
+  {% if error %}
+  <div class="error-box">⚠ {{ error }}</div>
+  {% endif %}
+
+  <!-- RESULTS -->
+  {% if searched and not error and analysis %}
+
+  <!-- App Info Card -->
+  <div class="app-card">
+    {% if icon %}
+      <img src="{{ icon }}" alt="{{ app_name }}" class="app-icon"/>
+    {% else %}
+      <div class="app-icon-placeholder">📱</div>
+    {% endif %}
+
+    <div class="app-meta">
+      <div>
+        <span class="category-tag">{{ category }}</span>
+      </div>
+      <h2>{{ app_name }}</h2>
+      <div class="app-meta-row">
+        <span class="meta-chip">👨‍💻 <strong>{{ developer }}</strong></span>
+        <span class="meta-chip">⭐ <strong>{{ score }}</strong></span>
+        <span class="meta-chip">📥 <strong>{{ installs }}</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Risk Banner -->
+  <div class="risk-banner {{ analysis.risk_color }}">
+    <div>
+      <div class="risk-label">OVERALL RISK LEVEL</div>
+      <div class="risk-value">{{ analysis.risk_level }}</div>
+    </div>
+    <div class="risk-recommendation">{{ analysis.recommendation }}</div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-number white">{{ analysis.total_count }}</div>
+      <div class="stat-label">TOTAL PERMS</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number green">{{ analysis.necessary_count }}</div>
+      <div class="stat-label">NECESSARY</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number red">{{ analysis.unnecessary_count }}</div>
+      <div class="stat-label">UNNECESSARY</div>
+    </div>
+  </div>
+
+  <!-- Unnecessary Permissions -->
+  {% if analysis.unnecessary %}
+  <div class="section-title">⚠ UNNECESSARY PERMISSIONS</div>
+  <div class="perm-grid">
+    {% for perm in analysis.unnecessary %}
+    <div class="perm-item unnecessary {% if perm.risk == 'MEDIUM' %}medium-risk{% elif perm.risk == 'LOW' %}low-risk{% endif %}">
+      <div class="perm-icon unnecessary {% if perm.risk == 'MEDIUM' %}medium-risk{% endif %}">
+        {% if perm.risk == 'HIGH' %}🚨{% elif perm.risk == 'MEDIUM' %}⚡{% else %}ℹ{% endif %}
+      </div>
+      <div class="perm-info">
+        <div class="perm-name">{{ perm.label }}</div>
+        <div class="perm-reason">{{ perm.reason }}</div>
+      </div>
+      <span class="perm-badge badge-{{ perm.risk|lower }}">{{ perm.risk }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Necessary Permissions -->
+  {% if analysis.necessary %}
+  <div class="section-title">✓ NECESSARY PERMISSIONS</div>
+  <div class="perm-grid">
+    {% for perm in analysis.necessary %}
+    <div class="perm-item necessary">
+      <div class="perm-icon necessary">✓</div>
+      <div class="perm-info">
+        <div class="perm-name">{{ perm.label }}</div>
+        <div class="perm-reason">{{ perm.reason }}</div>
+      </div>
+      <span class="perm-badge badge-ok">OK</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% elif not searched %}
+  <!-- Empty State -->
+  <div class="empty-state">
+    <span class="big-icon">🔍</span>
+    <h3>Enter an app name to analyze</h3>
+    <p>We'll fetch real data from Google Play and check if its permissions match its purpose.</p>
+  </div>
+  {% endif %}
+
+</div>
+
+<footer>
+  APPGUARD // BUILT WITH DJANGO + GOOGLE PLAY SCRAPER // HACKATHON 2024
+</footer>
+
+<script>
+  function fillExample(name) {
+    document.getElementById('appInput').value = name;
+    document.getElementById('appInput').focus();
+  }
+
+  function showLoading() {
+    const val = document.getElementById('appInput').value.trim();
+    if (val) {
+      document.getElementById('loadingBox').style.display = 'block';
+    }
+  }
+</script>
+</body>
+</html>
